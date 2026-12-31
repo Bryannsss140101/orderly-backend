@@ -33,6 +33,8 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthResponse login(String username, String password) {
+        // Primero la contraseña: así un usuario inexistente tarda lo mismo que uno real.
+        authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(username, password));
         Usuario usuario;
         try {
             usuario = usuarioService.buscarPorUsername(username);
@@ -42,7 +44,6 @@ public class AuthService {
         if (!usuario.isActivo() || !usuario.getEmpresa().isActiva()) {
             throw new BadCredentialsException("Credenciales inválidas");
         }
-        authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(username, password));
         Long localId = usuario.getLocal() == null
                 ? localRepository.findByEmpresaIdOrderByNombreAsc(usuario.getEmpresa().getId()).stream()
                         .filter(local -> local.isActivo()).findFirst()

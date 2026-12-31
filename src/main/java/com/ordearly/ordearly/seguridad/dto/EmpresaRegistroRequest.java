@@ -8,5 +8,6 @@ public record EmpresaRegistroRequest(
         @NotBlank @Size(max = 120) String local,
         @NotBlank @Size(max = 120) String nombre,
         @NotBlank @Size(max = 100) String username,
-        @NotBlank @Size(min = 10, max = 100) String password) {
+        @NotBlank @Size(min = 10, max = 100) String password,
+        @Size(max = 200) String codigo) {
 }

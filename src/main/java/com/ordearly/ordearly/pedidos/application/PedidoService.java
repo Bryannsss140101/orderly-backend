@@ -97,7 +97,7 @@ public class PedidoService {
 
     @Transactional(readOnly = true)
     public List<PedidoResponse> listarCocina(Local local) {
-        return pedidoRepository.findByLocalIdAndEstadoOrderByCreadoEnAsc(local.getId(), EstadoPedido.PENDIENTE)
+        return pedidoRepository.findParaCocina(local.getId())
                 .stream().map(PedidoResponse::from).toList();
     }
 
@@ -125,6 +125,12 @@ public class PedidoService {
         }
         EstadoPedido estadoActual = pedido.getEstado();
         EstadoPedido estadoNuevo = request.estado();
+        if (estadoActual == EstadoPedido.PAGADO && pedido.isPendienteCocina()
+                && estadoNuevo == EstadoPedido.LISTO && (esChef || esAdmin)) {
+            // Ya está cobrado: sigue PAGADO y solo sale de la pantalla de cocina.
+            pedido.setPendienteCocina(false);
+            return PedidoResponse.from(pedidoRepository.save(pedido));
+        }
         if (estadoActual == EstadoPedido.PAGADO || estadoActual == EstadoPedido.CANCELADO
                 || estadoActual == EstadoPedido.ENTREGADO) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El pedido ya está en un estado final");
@@ -180,6 +186,8 @@ public class PedidoService {
         }
 
         cajaService.registrarPagosPedido(pedido, request.pagos());
+        pedido.setPendienteCocina(pedido.getEstado() == EstadoPedido.PENDIENTE && pedido.getDetalles().stream()
+                .anyMatch(detalle -> detalle.getProducto().getArea() != AreaProducto.ESTANTE));
         pedido.setEstado(EstadoPedido.PAGADO);
         pedido.setMetodoPago(metodoPagoLegado(request.pagos()));
         pedido.setActualizadoEn(LocalDateTime.now());

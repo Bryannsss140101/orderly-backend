@@ -1,13 +1,18 @@
 package com.ordearly.ordearly.seguridad.infrastructure;
 
 import com.ordearly.ordearly.seguridad.application.AuthService;
+import com.ordearly.ordearly.seguridad.application.LimitadorIntentos;
+import com.ordearly.ordearly.seguridad.application.LimitadorIntentos.Limite;
 import com.ordearly.ordearly.seguridad.application.OnboardingService;
 import com.ordearly.ordearly.seguridad.dto.AuthResponse;
 import com.ordearly.ordearly.seguridad.dto.EmpresaRegistroRequest;
 import com.ordearly.ordearly.seguridad.dto.LoginRequest;
 import com.ordearly.ordearly.seguridad.dto.RegisterRequest;
 import com.ordearly.ordearly.usuario.dto.UsuarioResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.util.List;
+import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -17,20 +22,32 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
     private final AuthService authService;
     private final OnboardingService onboardingService;
+    private final LimitadorIntentos limitador;
 
-    public AuthController(AuthService authService, OnboardingService onboardingService) {
+    public AuthController(AuthService authService, OnboardingService onboardingService,
+            LimitadorIntentos limitador) {
         this.authService = authService;
         this.onboardingService = onboardingService;
+        this.limitador = limitador;
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request.username(), request.password());
+    public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        String usuario = request.username().trim().toLowerCase(Locale.ROOT);
+        String ip = http.getRemoteAddr();
+        List<Limite> limites = List.of(new Limite("login|" + ip + "|" + usuario, 10),
+                new Limite("login-ip|" + ip, 100), new Limite("login-usuario|" + usuario, 100));
+        limitador.registrar(limites);
+        AuthResponse respuesta = authService.login(request.username(), request.password());
+        limitador.acierto(limites);
+        return respuesta;
     }
 
     @PostMapping("/registro-empresa")
     @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse registrarEmpresa(@Valid @RequestBody EmpresaRegistroRequest request) {
+    public AuthResponse registrarEmpresa(@Valid @RequestBody EmpresaRegistroRequest request,
+            HttpServletRequest http) {
+        limitador.registrar(List.of(new Limite("registro|" + http.getRemoteAddr(), 10)));
         return onboardingService.registrar(request);
     }
 

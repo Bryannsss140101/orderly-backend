@@ -71,6 +71,10 @@ public class Pedido {
     @Column(nullable = false)
     private LocalDateTime actualizadoEn;
 
+    /** Cobrado antes de que cocina lo terminara. */
+    @Column(nullable = false)
+    private boolean pendienteCocina;
+
     @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true)
     @BatchSize(size = 50)
     private List<DetallePedido> detalles = new ArrayList<>();
@@ -121,6 +125,14 @@ public class Pedido {
 
     public void setEstado(EstadoPedido estado) {
         this.estado = estado;
+    }
+
+    public boolean isPendienteCocina() {
+        return pendienteCocina;
+    }
+
+    public void setPendienteCocina(boolean pendienteCocina) {
+        this.pendienteCocina = pendienteCocina;
     }
 
     public Mesa getMesa() {

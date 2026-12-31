@@ -17,7 +17,10 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     Page<Pedido> findAllByLocalIdOrderByCreadoEnDesc(Long localId, Pageable pageable);
     Page<Pedido> findByLocalIdAndEstadoOrderByCreadoEnDesc(Long localId, EstadoPedido estado, Pageable pageable);
     @EntityGraph(attributePaths = {"mesa", "detalles", "detalles.producto"})
-    List<Pedido> findByLocalIdAndEstadoOrderByCreadoEnAsc(Long localId, EstadoPedido estado);
+    @Query("select p from Pedido p where p.local.id = :localId"
+            + " and (p.estado = com.ordearly.ordearly.pedidos.domain.EstadoPedido.PENDIENTE or p.pendienteCocina = true)"
+            + " order by p.creadoEn")
+    List<Pedido> findParaCocina(@Param("localId") Long localId);
     @EntityGraph(attributePaths = {"mesa", "detalles", "detalles.producto"})
     Optional<Pedido> findDetailedByIdAndLocalId(Long id, Long localId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
