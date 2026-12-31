@@ -15,6 +15,11 @@ public interface JornadaCajaRepository extends JpaRepository<JornadaCaja, Long> 
     @Query("select jornada from JornadaCaja jornada where jornada.local.id = :localId and jornada.estado = :estado order by jornada.fechaHoraApertura desc")
     Optional<JornadaCaja> findForUpdateByLocalIdAndEstado(@Param("localId") Long localId,
             @Param("estado") EstadoJornada estado);
+    /** Impide que la caja se cierre mientras dura la transacción, sin bloquear a otros que la leen igual. */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select jornada from JornadaCaja jornada where jornada.local.id = :localId and jornada.estado = :estado")
+    Optional<JornadaCaja> findForShareByLocalIdAndEstado(@Param("localId") Long localId,
+            @Param("estado") EstadoJornada estado);
     boolean existsByLocalIdAndEstado(Long localId, EstadoJornada estado);
     Page<JornadaCaja> findAllByLocalIdOrderByFechaHoraAperturaDesc(Long localId, Pageable pageable);
 }

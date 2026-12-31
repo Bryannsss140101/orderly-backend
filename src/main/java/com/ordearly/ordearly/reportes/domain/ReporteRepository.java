@@ -14,6 +14,7 @@ public interface ReporteRepository extends Repository<Pedido, Long> {
     @Query("SELECT pago.metodoPago, COUNT(DISTINCT pago.pedido), COALESCE(SUM(pago.monto), 0) FROM Pago pago "
             + "WHERE pago.pedido.local.id = :localId "
             + "AND pago.pedido.estado = com.ordearly.ordearly.pedidos.domain.EstadoPedido.PAGADO "
+            + "AND pago.anuladoEn IS NULL "
             + "AND pago.pedido.creadoEn BETWEEN :inicio AND :fin GROUP BY pago.metodoPago")
     List<Object[]> obtenerVentasPorMetodoPago(@Param("localId") Long localId,
             @Param("inicio") LocalDateTime inicio, @Param("fin") LocalDateTime fin);

@@ -69,6 +69,11 @@ public class MesaService {
     @Transactional
     public MesaResponse cambiarEstado(Local local, Long id, CambiarEstadoMesaRequest request) {
         Mesa mesa = buscarEntidad(local, id);
+        if (request.estado() != EstadoMesa.OCUPADA && pedidoRepository.existsByMesaIdAndEstadoNotIn(id,
+                List.of(EstadoPedido.PAGADO, EstadoPedido.CANCELADO))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "La mesa tiene un pedido abierto. Cóbralo o cancélalo para liberarla");
+        }
         mesa.setEstado(request.estado());
         return MesaResponse.from(mesaRepository.save(mesa));
     }

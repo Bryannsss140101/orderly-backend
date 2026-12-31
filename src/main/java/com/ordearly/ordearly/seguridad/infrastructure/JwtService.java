@@ -1,6 +1,7 @@
 package com.ordearly.ordearly.seguridad.infrastructure;
 
 import com.ordearly.ordearly.usuario.domain.Usuario;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -22,10 +23,16 @@ public class JwtService {
     public String generateToken(Usuario usuario) {
         long now = System.currentTimeMillis();
         return Jwts.builder().subject(usuario.getUsername()).claim("rol", usuario.getRol().name())
+                .claim("v", usuario.getSesionVersion())
                 .issuedAt(new Date(now)).expiration(new Date(now + expiration)).signWith(key).compact();
     }
 
-    public String extractUsername(String token) {
-        return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload().getSubject();
+    public Sesion leer(String token) {
+        Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+        Integer version = claims.get("v", Integer.class);
+        return new Sesion(claims.getSubject(), version == null ? 0 : version);
+    }
+
+    public record Sesion(String username, int version) {
     }
 }

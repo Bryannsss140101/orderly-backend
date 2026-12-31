@@ -7,7 +7,7 @@ import com.ordearly.ordearly.seguridad.infrastructure.JwtService;
 import com.ordearly.ordearly.usuario.application.UsuarioService;
 import com.ordearly.ordearly.usuario.domain.Usuario;
 import com.ordearly.ordearly.usuario.dto.UsuarioResponse;
-import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -22,13 +22,17 @@ public class AuthService {
     private final UsuarioService usuarioService;
     private final LocalRepository localRepository;
     private final JwtService jwtService;
+    private final CodigoServidor codigoRecuperacion;
 
     public AuthService(AuthenticationManager authenticationManager, UsuarioService usuarioService,
-            LocalRepository localRepository, JwtService jwtService) {
+            LocalRepository localRepository, JwtService jwtService,
+            @Value("${app.recuperacion.codigo:}") String codigoRecuperacion) {
         this.authenticationManager = authenticationManager;
         this.usuarioService = usuarioService;
         this.localRepository = localRepository;
         this.jwtService = jwtService;
+        this.codigoRecuperacion = new CodigoServidor("RECUPERACION_CODIGO", codigoRecuperacion,
+                "La recuperación está cerrada. Pídele a quien administra el servidor que la active");
     }
 
     @Transactional(readOnly = true)
@@ -44,6 +48,10 @@ public class AuthService {
         if (!usuario.isActivo() || !usuario.getEmpresa().isActiva()) {
             throw new BadCredentialsException("Credenciales inválidas");
         }
+        return sesion(usuario);
+    }
+
+    private AuthResponse sesion(Usuario usuario) {
         Long localId = usuario.getLocal() == null
                 ? localRepository.findByEmpresaIdOrderByNombreAsc(usuario.getEmpresa().getId()).stream()
                         .filter(local -> local.isActivo()).findFirst()
@@ -51,6 +59,17 @@ public class AuthService {
                 : usuario.getLocal().getId();
         return new AuthResponse(jwtService.generateToken(usuario), usuario.getId(), usuario.getUsername(),
                 usuario.getNombre(), usuario.getRol().name(), usuario.getEmpresa().getId(), localId);
+    }
+
+    @Transactional
+    public AuthResponse cambiarClave(String username, String actual, String nueva) {
+        return sesion(usuarioService.cambiarClavePropia(username, actual, nueva));
+    }
+
+    @Transactional
+    public AuthResponse recuperar(String username, String codigo, String nueva) {
+        codigoRecuperacion.exigir(codigo);
+        return sesion(usuarioService.recuperarClaveAdmin(username.trim(), nueva));
     }
 
     @Transactional(readOnly = true)

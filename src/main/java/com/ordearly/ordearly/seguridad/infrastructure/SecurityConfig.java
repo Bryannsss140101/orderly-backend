@@ -71,7 +71,7 @@ public class SecurityConfig {
                         .accessDeniedHandler((request, response, exception) -> escribirError(objectMapper,
                                 request, response, HttpStatus.FORBIDDEN, "No tiene permisos para realizar esta acción")))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/v1/auth/registro-empresa").permitAll()
+                        .requestMatchers("/api/v1/auth/registro-empresa", "/api/v1/auth/recuperar").permitAll()
                         .requestMatchers("/api/v1/auth/register", "/api/v1/usuarios/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/caja/cerrar", "/api/v1/caja/historial").hasRole("ADMIN")
                         .requestMatchers("/api/v1/caja/**").hasAnyRole("ADMIN", "MOZO")

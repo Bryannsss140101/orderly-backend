@@ -103,6 +103,10 @@ public class Pedido {
         detalle.setPedido(this);
     }
 
+    public void quitarDetalle(DetallePedido detalle) {
+        detalles.remove(detalle);
+    }
+
     public void recalcularTotales() {
         subtotalProductos = detalles.stream().map(DetallePedido::getSubtotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);

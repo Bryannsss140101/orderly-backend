@@ -42,6 +42,15 @@ public class Usuario {
     @Column(nullable = false)
     private boolean activo = true;
 
+    @Column(nullable = false)
+    private int sesionVersion;
+
+    /** Cambia la contraseña y cierra las sesiones abiertas con la anterior. */
+    public void cambiarClave(String passwordCifrada) {
+        this.password = passwordCifrada;
+        this.sesionVersion++;
+    }
+
     public Usuario(String nombre, String username, String password, Rol rol) {
         this.nombre = nombre;
         this.username = username;

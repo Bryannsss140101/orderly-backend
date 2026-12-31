@@ -5,6 +5,8 @@ import com.ordearly.ordearly.seguridad.application.LimitadorIntentos;
 import com.ordearly.ordearly.seguridad.application.LimitadorIntentos.Limite;
 import com.ordearly.ordearly.seguridad.application.OnboardingService;
 import com.ordearly.ordearly.seguridad.dto.AuthResponse;
+import com.ordearly.ordearly.seguridad.dto.CambiarClaveRequest;
+import com.ordearly.ordearly.seguridad.dto.RecuperarClaveRequest;
 import com.ordearly.ordearly.seguridad.dto.EmpresaRegistroRequest;
 import com.ordearly.ordearly.seguridad.dto.LoginRequest;
 import com.ordearly.ordearly.seguridad.dto.RegisterRequest;
@@ -12,7 +14,6 @@ import com.ordearly.ordearly.usuario.dto.UsuarioResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
-import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -33,7 +34,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        String usuario = request.username().trim().toLowerCase(Locale.ROOT);
+        String usuario = LimitadorIntentos.normalizar(request.username());
         String ip = http.getRemoteAddr();
         List<Limite> limites = List.of(new Limite("login|" + ip + "|" + usuario, 10),
                 new Limite("login-ip|" + ip, 100), new Limite("login-usuario|" + usuario, 100));
@@ -49,6 +50,23 @@ public class AuthController {
             HttpServletRequest http) {
         limitador.registrar(List.of(new Limite("registro|" + http.getRemoteAddr(), 10)));
         return onboardingService.registrar(request);
+    }
+
+    @PutMapping("/clave")
+    public AuthResponse cambiarClave(@Valid @RequestBody CambiarClaveRequest request, Authentication authentication) {
+        List<Limite> limites = List.of(new Limite("clave|" + LimitadorIntentos.normalizar(authentication.getName()), 10));
+        limitador.registrar(limites);
+        AuthResponse respuesta = authService.cambiarClave(authentication.getName(), request.actual(), request.nueva());
+        limitador.acierto(limites);
+        return respuesta;
+    }
+
+    @PostMapping("/recuperar")
+    public AuthResponse recuperar(@Valid @RequestBody RecuperarClaveRequest request, HttpServletRequest http) {
+        limitador.registrar(List.of(new Limite("recuperar|" + http.getRemoteAddr(), 10)));
+        AuthResponse respuesta = authService.recuperar(request.username(), request.codigo(), request.nueva());
+        limitador.liberarUsuario(request.username());
+        return respuesta;
     }
 
     @GetMapping("/me")

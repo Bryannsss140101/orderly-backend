@@ -47,6 +47,20 @@ public class PedidoController {
         return pedidoService.agregarItems(local(auth, localId), id, request);
     }
 
+    @PatchMapping("/{id}/items/{itemId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MOZO')")
+    public PedidoResponse reducirItem(@RequestHeader("X-Local-Id") Long localId, Authentication auth,
+            @PathVariable Long id, @PathVariable Long itemId, @Valid @RequestBody CambiarCantidadRequest request) {
+        return pedidoService.reducirItem(local(auth, localId), id, itemId, request.cantidad());
+    }
+
+    @PostMapping("/{id}/anular-cobro")
+    @PreAuthorize("hasRole('ADMIN')")
+    public PedidoResponse anularCobro(@RequestHeader("X-Local-Id") Long localId, Authentication auth,
+            @PathVariable Long id, @Valid @RequestBody AnularCobroRequest request) {
+        return pedidoService.anularCobro(local(auth, localId), id, request.motivo(), auth.getName());
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MOZO', 'CHEF')")
     public Page<PedidoResponse> listarTodos(@RequestHeader("X-Local-Id") Long localId, Authentication auth,

@@ -43,6 +43,7 @@ public class PedidoService {
 
     @Transactional
     public PedidoResponse crear(Local local, CrearPedidoRequest request, String mozoUsername) {
+        cajaService.exigirCajaAbierta(local);
         Mesa mesa = null;
         if (request.tipo() == TipoPedido.SALON) {
             if (request.mesaId() == null) {
@@ -82,6 +83,60 @@ public class PedidoService {
         if (pedido.getEstado() == EstadoPedido.LISTO) {
             pedido.setEstado(EstadoPedido.PENDIENTE);
         }
+        pedido.setActualizadoEn(LocalDateTime.now());
+        return PedidoResponse.from(pedidoRepository.save(pedido));
+    }
+
+    /** Reduce la cantidad de un producto ya enviado; cero lo quita del pedido. */
+    @Transactional
+    public PedidoResponse reducirItem(Local local, Long pedidoId, Long itemId, int cantidad) {
+        Pedido pedido = buscarParaEscritura(local, pedidoId);
+        validarPedidoEditable(pedido);
+        DetallePedido detalle = pedido.getDetalles().stream().filter(item -> item.getId().equals(itemId)).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Ese producto ya no está en el pedido"));
+        int quitar = detalle.getCantidad() - cantidad;
+        if (quitar <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La cantidad nueva debe ser menor que la actual");
+        }
+        if (cantidad == 0 && pedido.getDetalles().size() == 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Es el único producto del pedido. Cancela el pedido en su lugar");
+        }
+        productoService.reponerStock(detalle.getProducto().getId(), local, quitar);
+        if (cantidad == 0) {
+            pedido.quitarDetalle(detalle);
+        } else {
+            detalle.cambiarCantidad(cantidad);
+        }
+        pedido.recalcularTotales();
+        pedido.setActualizadoEn(LocalDateTime.now());
+        return PedidoResponse.from(pedidoRepository.save(pedido));
+    }
+
+    /** Devuelve a «por cobrar» un pedido pagado en el turno abierto. */
+    @Transactional
+    public PedidoResponse anularCobro(Local local, Long id, String motivo, String usuario) {
+        Pedido pedido = buscarParaEscritura(local, id);
+        if (pedido.getEstado() != EstadoPedido.PAGADO) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El pedido no está cobrado");
+        }
+        cajaService.anularPagosPedido(pedido, usuario, motivo.trim());
+        Mesa mesa = pedido.getMesa();
+        if (mesa != null) {
+            if (pedidoRepository.existsByMesaIdAndEstadoNotIn(mesa.getId(),
+                    List.of(EstadoPedido.PAGADO, EstadoPedido.CANCELADO))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "La mesa " + mesa.getNumero()
+                        + " ya tiene otro pedido abierto. Cóbralo o cancélalo antes de anular este cobro");
+            }
+            mesa.setEstado(EstadoMesa.OCUPADA);
+            mesaRepository.save(mesa);
+        }
+        // LISTO permite volver a cobrarlo, corregirlo o cancelarlo.
+        pedido.setEstado(pedido.isPendienteCocina() ? EstadoPedido.PENDIENTE : EstadoPedido.LISTO);
+        pedido.setPendienteCocina(false);
+        pedido.setMetodoPago(null);
         pedido.setActualizadoEn(LocalDateTime.now());
         return PedidoResponse.from(pedidoRepository.save(pedido));
     }
@@ -162,8 +217,7 @@ public class PedidoService {
 
     @Transactional
     public PedidoResponse pagarYCerrar(Local local, Long id, CerrarPedidoRequest request) {
-        Pedido pedido = pedidoRepository.findForUpdateByIdAndLocalId(id, local.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido no encontrado"));
+        Pedido pedido = buscarParaEscritura(local, id);
         if (pedido.getEstado() == EstadoPedido.PAGADO) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El pedido ya fue pagado");
         }
@@ -241,6 +295,11 @@ public class PedidoService {
             pedido.getMesa().setEstado(EstadoMesa.LIBRE);
             mesaRepository.save(pedido.getMesa());
         }
+    }
+
+    private Pedido buscarParaEscritura(Local local, Long id) {
+        return pedidoRepository.findForUpdateByIdAndLocalId(id, local.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido no encontrado"));
     }
 
     private Pedido buscarEntidad(Local local, Long id) {

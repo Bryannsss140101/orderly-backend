@@ -2,7 +2,9 @@ package com.ordearly.ordearly.caja.application;
 
 import com.ordearly.ordearly.caja.domain.*;
 import com.ordearly.ordearly.caja.dto.*;
+import com.ordearly.ordearly.pedidos.domain.EstadoPedido;
 import com.ordearly.ordearly.pedidos.domain.Pedido;
+import com.ordearly.ordearly.pedidos.domain.PedidoRepository;
 import com.ordearly.ordearly.local.domain.Local;
 import com.ordearly.ordearly.pedidos.dto.PagoParcialRequest;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -26,12 +28,14 @@ public class CajaService {
     private final JornadaCajaRepository jornadaCajaRepository;
     private final PagoRepository pagoRepository;
     private final GastoCajaRepository gastoCajaRepository;
+    private final PedidoRepository pedidoRepository;
 
     public CajaService(JornadaCajaRepository jornadaCajaRepository, PagoRepository pagoRepository,
-            GastoCajaRepository gastoCajaRepository) {
+            GastoCajaRepository gastoCajaRepository, PedidoRepository pedidoRepository) {
         this.jornadaCajaRepository = jornadaCajaRepository;
         this.pagoRepository = pagoRepository;
         this.gastoCajaRepository = gastoCajaRepository;
+        this.pedidoRepository = pedidoRepository;
     }
 
     @Transactional
@@ -76,7 +80,7 @@ public class CajaService {
     @Transactional(readOnly = true)
     public Page<PagoResponse> listarPagosActuales(Local local, Pageable pageable) {
         JornadaCaja jornada = jornadaActual(local);
-        return pagoRepository.findByJornadaCajaIdOrderByFechaHoraDesc(jornada.getId(), limitar(pageable))
+        return pagoRepository.findByJornadaCajaIdAndAnuladoEnIsNullOrderByFechaHoraDesc(jornada.getId(), limitar(pageable))
                 .map(PagoResponse::from);
     }
 
@@ -106,9 +110,44 @@ public class CajaService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public List<AnulacionResponse> listarAnulacionesActuales(Local local) {
+        return pagoRepository.findByJornadaCajaIdAndAnuladoEnIsNotNullOrderByAnuladoEnDesc(jornadaActual(local).getId())
+                .stream().map(AnulacionResponse::from).toList();
+    }
+
+    /** Los pedidos se toman con la caja abierta; así no puede cerrarse justo mientras entra uno. */
+    @Transactional
+    public void exigirCajaAbierta(Local local) {
+        jornadaCajaRepository.findForShareByLocalIdAndEstado(local.getId(), EstadoJornada.ABIERTA)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Abre la caja antes de tomar pedidos"));
+    }
+
+    @Transactional
+    public void anularPagosPedido(Pedido pedido, String usuario, String motivo) {
+        JornadaCaja jornada = jornadaAbiertaParaEscritura(pedido.getLocal().getId(), HttpStatus.CONFLICT,
+                "La caja está cerrada: ya no se puede anular este cobro");
+        List<Pago> pagos = pagoRepository.findByPedidoIdAndAnuladoEnIsNull(pedido.getId());
+        if (pagos.isEmpty() || pagos.stream().anyMatch(pago -> !pago.getJornadaCaja().getId().equals(jornada.getId()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Solo se pueden anular cobros del turno de caja abierto");
+        }
+        for (Pago pago : pagos) {
+            pago.anular(usuario, motivo);
+            pagoRepository.save(pago);
+        }
+    }
+
     @Transactional
     public JornadaCajaResponse cerrarJornada(Local local, CerrarJornadaRequest request) {
         JornadaCaja jornada = jornadaAbiertaParaEscritura(local.getId(), HttpStatus.NOT_FOUND, "No hay una jornada de caja abierta");
+        long sinCobrar = pedidoRepository.countByLocalIdAndEstadoNotIn(local.getId(),
+                List.of(EstadoPedido.PAGADO, EstadoPedido.CANCELADO));
+        if (sinCobrar > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, (sinCobrar == 1 ? "Queda 1 pedido"
+                    : "Quedan " + sinCobrar + " pedidos") + " sin cobrar. Cóbralos o cancélalos antes de cerrar la caja");
+        }
         BigDecimal ventasEfectivo = pagoRepository.totalPorJornadaYMetodo(jornada.getId(), MetodoPagoCaja.EFECTIVO);
         BigDecimal egresosEfectivo = gastoCajaRepository.totalPorJornadaYMetodo(jornada.getId(), MetodoGastoCaja.EFECTIVO);
         BigDecimal efectivoEsperado = jornada.getMontoApertura().add(ventasEfectivo).subtract(egresosEfectivo);

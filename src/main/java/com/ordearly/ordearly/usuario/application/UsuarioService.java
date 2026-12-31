@@ -108,4 +108,41 @@ public class UsuarioService {
         usuario.setActivo(request.activo());
         return UsuarioResponse.from(usuarioRepository.save(usuario));
     }
+
+    @Transactional
+    public Usuario cambiarClavePropia(String username, String actual, String nueva) {
+        Usuario usuario = buscarPorUsername(username);
+        if (!passwordEncoder.matches(actual, usuario.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña actual no es correcta");
+        }
+        if (usuario.getRol() == Rol.ADMIN && nueva.length() < 10) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La contraseña de un administrador debe tener al menos 10 caracteres");
+        }
+        usuario.cambiarClave(passwordEncoder.encode(nueva));
+        return usuarioRepository.save(usuario);
+    }
+
+    @Transactional
+    public Usuario recuperarClaveAdmin(String username, String nueva) {
+        Usuario usuario = buscarPorUsername(username);
+        if (usuario.getRol() != Rol.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Tu administrador puede darte una contraseña nueva desde Usuarios");
+        }
+        usuario.cambiarClave(passwordEncoder.encode(nueva));
+        return usuarioRepository.save(usuario);
+    }
+
+    @Transactional
+    public UsuarioResponse restablecerClave(String usernameAdmin, Long id, String nueva) {
+        Usuario admin = buscarPorUsername(usernameAdmin);
+        Usuario usuario = usuarioRepository.findByIdAndEmpresaId(id, admin.getEmpresa().getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        if (usuario.getRol() == Rol.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No se puede cambiar la contraseña de otro administrador");
+        }
+        usuario.cambiarClave(passwordEncoder.encode(nueva));
+        return UsuarioResponse.from(usuarioRepository.save(usuario));
+    }
 }

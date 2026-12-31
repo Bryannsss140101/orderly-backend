@@ -46,13 +46,17 @@ public class DetallePedido {
     public DetallePedido(Producto producto, Integer cantidad, boolean paraLlevar,
             BigDecimal cargoEnvaseUnitario, String nota) {
         this.producto = producto;
-        this.cantidad = cantidad;
         this.paraLlevar = paraLlevar;
         this.precioUnitario = producto.getPrecioVenta();
         this.cargoEnvaseUnitario = cargoEnvaseUnitario;
+        this.nota = nota;
+        cambiarCantidad(cantidad);
+    }
+
+    public final void cambiarCantidad(int cantidad) {
+        this.cantidad = cantidad;
         this.subtotal = precioUnitario.multiply(BigDecimal.valueOf(cantidad));
         this.cargoEnvaseTotal = cargoEnvaseUnitario.multiply(BigDecimal.valueOf(cantidad));
-        this.nota = nota;
     }
 
     public DetallePedido(Producto producto, Integer cantidad, BigDecimal cargoEnvaseUnitario, String nota) {

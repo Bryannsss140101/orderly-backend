@@ -43,6 +43,9 @@ app:
   registro:
     # Vacío: nadie puede registrar empresas. Con valor (12+ caracteres): se exige ese código.
     codigo: ${REGISTRO_CODIGO:}
+  recuperacion:
+    # Para un administrador que olvidó su contraseña: actívalo, recupérala y vuelve a vaciarlo.
+    codigo: ${RECUPERACION_CODIGO:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
     allowed-methods: ${CORS_ALLOWED_METHODS:GET,POST,PUT,PATCH,DELETE,OPTIONS}

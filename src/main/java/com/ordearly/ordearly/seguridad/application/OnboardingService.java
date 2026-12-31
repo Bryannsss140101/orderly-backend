@@ -10,8 +10,6 @@ import com.ordearly.ordearly.seguridad.infrastructure.JwtService;
 import com.ordearly.ordearly.usuario.domain.Rol;
 import com.ordearly.ordearly.usuario.domain.Usuario;
 import com.ordearly.ordearly.usuario.domain.UsuarioRepository;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,7 +24,7 @@ public class OnboardingService {
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final String codigoRegistro;
+    private final CodigoServidor codigoRegistro;
 
     public OnboardingService(EmpresaRepository empresaRepository, LocalRepository localRepository,
             UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
@@ -36,15 +34,13 @@ public class OnboardingService {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
-        this.codigoRegistro = codigoRegistro.trim();
-        if (!this.codigoRegistro.isEmpty() && this.codigoRegistro.length() < 12) {
-            throw new IllegalStateException("REGISTRO_CODIGO debe tener al menos 12 caracteres");
-        }
+        this.codigoRegistro = new CodigoServidor("REGISTRO_CODIGO", codigoRegistro,
+                "El registro de empresas está cerrado");
     }
 
     @Transactional
     public AuthResponse registrar(EmpresaRegistroRequest request) {
-        exigirCodigo(request.codigo());
+        codigoRegistro.exigir(request.codigo());
         String username = request.username().trim();
         if (usuarioRepository.existsByUsername(username)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El username ya está registrado");
@@ -55,15 +51,5 @@ public class OnboardingService {
                 passwordEncoder.encode(request.password()), Rol.ADMIN));
         return new AuthResponse(jwtService.generateToken(admin), admin.getId(), admin.getUsername(),
                 admin.getNombre(), admin.getRol().name(), empresa.getId(), local.getId());
-    }
-
-    private void exigirCodigo(String codigo) {
-        if (codigoRegistro.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El registro de empresas está cerrado");
-        }
-        if (codigo == null || !MessageDigest.isEqual(codigoRegistro.getBytes(StandardCharsets.UTF_8),
-                codigo.trim().getBytes(StandardCharsets.UTF_8))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El código de activación no es correcto");
-        }
     }
 }

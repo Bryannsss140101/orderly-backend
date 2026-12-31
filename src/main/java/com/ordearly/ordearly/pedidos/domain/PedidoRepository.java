@@ -27,6 +27,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     @EntityGraph(attributePaths = {"mesa", "detalles", "detalles.producto"})
     @Query("select p from Pedido p where p.id = :id and p.local.id = :localId")
     Optional<Pedido> findForUpdateByIdAndLocalId(@Param("id") Long id, @Param("localId") Long localId);
+    long countByLocalIdAndEstadoNotIn(Long localId, List<EstadoPedido> estadosFinales);
     boolean existsByMesaIdAndEstadoNotIn(Long mesaId, List<EstadoPedido> estadosFinales);
     @Modifying
     @Query("update Pedido p set p.mesa = null where p.mesa.id = :mesaId")

@@ -34,6 +34,15 @@ public class Pago {
     @Column(name = "fecha_hora", nullable = false)
     private LocalDateTime fechaHora;
 
+    @Column(name = "anulado_en")
+    private LocalDateTime anuladoEn;
+
+    @Column(name = "anulado_por", length = 100)
+    private String anuladoPor;
+
+    @Column(name = "motivo_anulacion", length = 200)
+    private String motivoAnulacion;
+
     protected Pago() {
     }
 
@@ -46,6 +55,15 @@ public class Pago {
         this.fechaHora = fechaHora;
     }
 
+    public void anular(String usuario, String motivo) {
+        this.anuladoEn = LocalDateTime.now();
+        this.anuladoPor = usuario;
+        this.motivoAnulacion = motivo;
+    }
+
+    public LocalDateTime getAnuladoEn() { return anuladoEn; }
+    public String getAnuladoPor() { return anuladoPor; }
+    public String getMotivoAnulacion() { return motivoAnulacion; }
     public Long getId() { return id; }
     public Pedido getPedido() { return pedido; }
     public JornadaCaja getJornadaCaja() { return jornadaCaja; }

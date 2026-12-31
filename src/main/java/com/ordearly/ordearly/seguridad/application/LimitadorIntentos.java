@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -58,6 +59,16 @@ public class LimitadorIntentos {
             Contador contador = contadores.get(limite.clave());
             if (contador != null && contador.intentos > 0) contador.intentos--;
         }
+    }
+
+    /** Quita el bloqueo de una persona a la que le acaban de dar una contraseña nueva. */
+    public synchronized void liberarUsuario(String username) {
+        String sufijo = "|" + normalizar(username);
+        contadores.keySet().removeIf(clave -> clave.endsWith(sufijo));
+    }
+
+    public static String normalizar(String username) {
+        return username.trim().toLowerCase(Locale.ROOT);
     }
 
     private void limpiar(long ahora) {

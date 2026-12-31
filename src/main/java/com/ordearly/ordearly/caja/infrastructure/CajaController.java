@@ -1,5 +1,7 @@
 package com.ordearly.ordearly.caja.infrastructure;
 
+import com.ordearly.ordearly.caja.dto.AnulacionResponse;
+import java.util.List;
 import com.ordearly.ordearly.caja.application.CajaService;
 import com.ordearly.ordearly.caja.dto.AbrirJornadaRequest;
 import com.ordearly.ordearly.caja.dto.CerrarJornadaRequest;
@@ -69,6 +71,13 @@ public class CajaController {
     public Page<GastoCajaResponse> listarGastosActuales(Authentication auth, @RequestHeader("X-Local-Id") Long localId,
             @PageableDefault(size = 50, sort = "fechaHora", direction = Sort.Direction.DESC) Pageable pageable) {
         return cajaService.listarGastosActuales(local(auth, localId), pageable);
+    }
+
+    @GetMapping("/actual/anulaciones")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MOZO')")
+    public List<AnulacionResponse> listarAnulacionesActuales(Authentication auth,
+            @RequestHeader("X-Local-Id") Long localId) {
+        return cajaService.listarAnulacionesActuales(local(auth, localId));
     }
 
     @PostMapping("/gastos")
