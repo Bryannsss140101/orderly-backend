@@ -1,5 +1,8 @@
 package com.ordearly.ordearly.seguridad.infrastructure;
 
+import com.ordearly.ordearly.empresa.application.InvitacionService;
+import com.ordearly.ordearly.empresa.dto.InvitacionConsultaRequest;
+import com.ordearly.ordearly.empresa.dto.InvitacionConsultaResponse;
 import com.ordearly.ordearly.seguridad.application.AuthService;
 import com.ordearly.ordearly.seguridad.application.LimitadorIntentos;
 import com.ordearly.ordearly.seguridad.application.LimitadorIntentos.Limite;
@@ -23,12 +26,14 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
     private final AuthService authService;
     private final OnboardingService onboardingService;
+    private final InvitacionService invitacionService;
     private final LimitadorIntentos limitador;
 
     public AuthController(AuthService authService, OnboardingService onboardingService,
-            LimitadorIntentos limitador) {
+            InvitacionService invitacionService, LimitadorIntentos limitador) {
         this.authService = authService;
         this.onboardingService = onboardingService;
+        this.invitacionService = invitacionService;
         this.limitador = limitador;
     }
 
@@ -50,6 +55,13 @@ public class AuthController {
             HttpServletRequest http) {
         limitador.registrar(List.of(new Limite("registro|" + http.getRemoteAddr(), 10)));
         return onboardingService.registrar(request);
+    }
+
+    @PostMapping("/invitacion")
+    public InvitacionConsultaResponse consultarInvitacion(@Valid @RequestBody InvitacionConsultaRequest request,
+            HttpServletRequest http) {
+        limitador.registrar(List.of(new Limite("invitacion|" + http.getRemoteAddr(), 60)));
+        return invitacionService.consultar(request.token());
     }
 
     @PutMapping("/clave")

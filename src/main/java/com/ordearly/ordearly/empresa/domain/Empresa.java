@@ -20,7 +20,12 @@ public class Empresa {
     @Column(nullable = false)
     private boolean activa = true;
 
-    public Empresa(String nombre) {
+    /** La empresa que administra Ordearly y puede invitar a otros negocios. */
+    @Column(nullable = false)
+    private boolean plataforma;
+
+    public Empresa(String nombre, boolean plataforma) {
         this.nombre = nombre.trim();
+        this.plataforma = plataforma;
     }
 }
