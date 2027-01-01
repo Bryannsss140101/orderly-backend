@@ -1,6 +1,7 @@
 package com.ordearly.ordearly.catalogo.domain;
 
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -9,8 +10,9 @@ import java.util.List;
 import java.util.Optional;
 
 public interface InventarioLocalRepository extends JpaRepository<InventarioLocal, Long> {
+    @EntityGraph(attributePaths = "producto")
     List<InventarioLocal> findByLocalIdAndProductoEmpresaIdAndDisponibleTrue(Long localId, Long empresaId);
-    List<InventarioLocal> findByLocalIdAndProductoEmpresaId(Long localId, Long empresaId);
+    List<InventarioLocal> findByLocalId(Long localId);
     Optional<InventarioLocal> findByLocalIdAndProductoId(Long localId, Long productoId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

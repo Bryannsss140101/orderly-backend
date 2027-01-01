@@ -22,6 +22,11 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
             + " order by p.creadoEn")
     List<Pedido> findParaCocina(@Param("localId") Long localId);
     @EntityGraph(attributePaths = {"mesa", "detalles", "detalles.producto"})
+    @Query("select p from Pedido p where p.local.id = :localId"
+            + " and (p.estado in :abiertos or p.pendienteCocina = true) order by p.creadoEn")
+    List<Pedido> findEnCurso(@Param("localId") Long localId, @Param("abiertos") List<EstadoPedido> abiertos);
+
+    @EntityGraph(attributePaths = {"mesa", "detalles", "detalles.producto"})
     Optional<Pedido> findDetailedByIdAndLocalId(Long id, Long localId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = {"mesa", "detalles", "detalles.producto"})

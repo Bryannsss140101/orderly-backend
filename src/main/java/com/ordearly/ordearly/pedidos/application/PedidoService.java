@@ -26,6 +26,10 @@ import java.util.Optional;
 
 @Service
 public class PedidoService {
+    private static final List<EstadoPedido> ESTADOS_ABIERTOS = List.of(EstadoPedido.PENDIENTE, EstadoPedido.LISTO,
+            EstadoPedido.ENTREGADO);
+    private static final List<EstadoPedido> ESTADOS_FINALES = List.of(EstadoPedido.PAGADO, EstadoPedido.CANCELADO);
+
     private final PedidoRepository pedidoRepository;
     private final MesaRepository mesaRepository;
     private final ProductoRepository productoRepository;
@@ -57,7 +61,7 @@ public class PedidoService {
                         "La mesa no está disponible para abrir un pedido");
             }
             if (pedidoRepository.existsByMesaIdAndEstadoNotIn(mesa.getId(),
-                    List.of(EstadoPedido.PAGADO, EstadoPedido.CANCELADO))) {
+                    ESTADOS_FINALES)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Ya existe un pedido activo para esta mesa");
             }
@@ -126,7 +130,7 @@ public class PedidoService {
         Mesa mesa = pedido.getMesa();
         if (mesa != null) {
             if (pedidoRepository.existsByMesaIdAndEstadoNotIn(mesa.getId(),
-                    List.of(EstadoPedido.PAGADO, EstadoPedido.CANCELADO))) {
+                    ESTADOS_FINALES)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "La mesa " + mesa.getNumero()
                         + " ya tiene otro pedido abierto. Cóbralo o cancélalo antes de anular este cobro");
             }
@@ -150,6 +154,12 @@ public class PedidoService {
         return pedidos.map(PedidoResponse::from);
     }
 
+    /** Lo que el salón consulta cada pocos segundos: por cobrar, más lo ya pagado que cocina aún no termina. */
+    @Transactional(readOnly = true)
+    public List<PedidoResponse> listarEnCurso(Local local) {
+        return pedidoRepository.findEnCurso(local.getId(), ESTADOS_ABIERTOS).stream().map(PedidoResponse::from).toList();
+    }
+
     @Transactional(readOnly = true)
     public List<PedidoResponse> listarCocina(Local local) {
         return pedidoRepository.findParaCocina(local.getId())
@@ -158,14 +168,14 @@ public class PedidoService {
 
     @Transactional(readOnly = true)
     public PedidoResponse obtenerPorId(Local local, Long id) {
-        return PedidoResponse.from(buscarPedidoDetallado(local, id));
+        return PedidoResponse.from(buscarEntidad(local, id));
     }
 
     @Transactional(readOnly = true)
     public PedidoResponse obtenerActivoPorMesa(Local local, Long mesaId) {
         Pedido pedido = pedidoRepository
                 .findFirstByMesaIdAndLocalIdAndEstadoNotInOrderByCreadoEnDesc(mesaId, local.getId(),
-                        List.of(EstadoPedido.PAGADO, EstadoPedido.CANCELADO))
+                        ESTADOS_FINALES)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "No hay un pedido activo para esta mesa"));
         return PedidoResponse.from(pedido);
@@ -307,8 +317,4 @@ public class PedidoService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido no encontrado"));
     }
 
-    private Pedido buscarPedidoDetallado(Local local, Long id) {
-        return pedidoRepository.findDetailedByIdAndLocalId(id, local.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido no encontrado"));
-    }
 }

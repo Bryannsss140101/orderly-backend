@@ -5,10 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "gastos_caja", indexes = {
-        @Index(name = "idx_gastos_jornada_fecha", columnList = "jornada_caja_id, fecha_hora"),
-        @Index(name = "idx_gastos_metodo_fecha", columnList = "metodo_pago, fecha_hora")
-})
+@Table(name = "gastos_caja")
 public class GastoCaja {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

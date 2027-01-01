@@ -120,6 +120,62 @@ class OperacionTests extends ApiTests {
 		assertThat(entrarComo(admin, "clave-recuperada")).isEqualTo(200);
 	}
 
+	@Test
+	void elSalonVeLoPorCobrarYLoPagadoQueCocinaNoTermino() throws Exception {
+		entrar();
+		long plato = producto("COCINA", "null");
+		long pendiente = pedido(plato);
+		long listo = pedido(plato);
+		estado(listo, "LISTO");
+		long pagadoEnCocina = pedido(plato);
+		pagar(pagadoEnCocina);
+		long cancelado = pedido(plato);
+		estado(cancelado, "CANCELADO");
+		long terminado = pedido(plato);
+		estado(terminado, "LISTO");
+		pagar(terminado);
+		JsonNode enCurso = leer(llamar(GET, "/api/v1/pedidos/en-curso", null));
+		assertThat(enCurso.valueStream().map(item -> item.get("id").asLong()))
+				.containsExactlyInAnyOrder(pendiente, listo, pagadoEnCocina);
+	}
+
+	@Test
+	void elHistorialDeCajaSeparaElEfectivo() throws Exception {
+		entrar();
+		long plato = producto("COCINA", "null");
+		pagar(pedido(plato));
+		assertThat(codigo(POST, "/api/v1/pedidos/" + pedido(plato) + "/pagar",
+				"{\"pagos\":[{\"metodoPago\":\"YAPE\",\"monto\":7},{\"metodoPago\":\"EFECTIVO\",\"monto\":3}]}")).isEqualTo(200);
+		long anulado = pedido(plato);
+		pagar(anulado);
+		assertThat(codigo(POST, "/api/v1/pedidos/" + anulado + "/anular-cobro", "{\"motivo\":\"error\"}")).isEqualTo(200);
+		assertThat(estado(anulado, "CANCELADO").getStatus()).isEqualTo(200);
+		llamar(POST, "/api/v1/caja/gastos", "{\"concepto\":\"Hielo\",\"monto\":4,\"metodoPago\":\"EFECTIVO\"}");
+		llamar(POST, "/api/v1/caja/gastos", "{\"concepto\":\"Gas\",\"monto\":5,\"metodoPago\":\"YAPE\"}");
+		assertThat(leer(llamar(POST, "/api/v1/caja/cerrar", "{\"montoContado\":9}")).get("descuadre").asDouble()).isZero();
+		JsonNode turno = leer(llamar(GET, "/api/v1/caja/historial", null)).get("content").get(0);
+		assertThat(turno.get("totalPagos").asDouble()).isEqualTo(20);
+		assertThat(turno.get("pagosEfectivo").asDouble()).isEqualTo(13);
+		assertThat(turno.get("totalGastos").asDouble()).isEqualTo(9);
+		assertThat(turno.get("gastosEfectivo").asDouble()).isEqualTo(4);
+	}
+
+	@Test
+	void elCatalogoCompletoTraeElStockDeCadaProducto() throws Exception {
+		entrar();
+		long gaseosa = producto("ESTANTE", "5");
+		long plato = producto("COCINA", "null");
+		llamar(PATCH, "/api/v1/productos/" + plato + "/estado", "{\"disponible\":false}");
+		JsonNode todos = leer(llamar(GET, "/api/v1/productos/admin", null));
+		assertThat(todos.size()).isEqualTo(2);
+		for (JsonNode producto : todos) {
+			boolean esGaseosa = producto.get("id").asLong() == gaseosa;
+			assertThat(producto.get("disponible").asBoolean()).isEqualTo(esGaseosa);
+			assertThat(producto.get("stock").isNull()).isEqualTo(!esGaseosa);
+		}
+		assertThat(leer(llamar(GET, "/api/v1/productos", null)).size()).isEqualTo(1);
+	}
+
 	private int codigo(org.springframework.http.HttpMethod metodo, String ruta, String cuerpo) throws Exception {
 		return llamar(metodo, ruta, cuerpo).getStatus();
 	}

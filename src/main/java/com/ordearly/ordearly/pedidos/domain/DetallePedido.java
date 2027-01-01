@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "detalle_pedidos", indexes = @Index(name = "idx_detalle_pedido", columnList = "pedido_id"))
+@Table(name = "detalle_pedidos")
 public class DetallePedido {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -57,10 +57,6 @@ public class DetallePedido {
         this.cantidad = cantidad;
         this.subtotal = precioUnitario.multiply(BigDecimal.valueOf(cantidad));
         this.cargoEnvaseTotal = cargoEnvaseUnitario.multiply(BigDecimal.valueOf(cantidad));
-    }
-
-    public DetallePedido(Producto producto, Integer cantidad, BigDecimal cargoEnvaseUnitario, String nota) {
-        this(producto, cantidad, false, cargoEnvaseUnitario, nota);
     }
 
     void setPedido(Pedido pedido) { this.pedido = pedido; }

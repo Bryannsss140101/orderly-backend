@@ -28,6 +28,8 @@ server:
   port: "${PORT:${SERVER_PORT:8081}}"
   # Detrás del proxy del hosting, toma la IP real del cliente para limitar los intentos de acceso.
   forward-headers-strategy: native
+  compression:
+    enabled: true
 
 springdoc:
   api-docs:

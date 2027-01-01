@@ -69,6 +69,12 @@ public class PedidoController {
         return pedidoService.listarTodos(local(auth, localId), Optional.ofNullable(estado), pageable);
     }
 
+    @GetMapping("/en-curso")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MOZO')")
+    public List<PedidoResponse> listarEnCurso(@RequestHeader("X-Local-Id") Long localId, Authentication auth) {
+        return pedidoService.listarEnCurso(local(auth, localId));
+    }
+
     @GetMapping("/cocina")
     @PreAuthorize("hasAnyRole('ADMIN', 'MOZO', 'CHEF')")
     public List<PedidoResponse> listarCocina(@RequestHeader("X-Local-Id") Long localId, Authentication auth) {

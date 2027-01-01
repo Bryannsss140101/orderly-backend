@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.BatchSize;
 
 @Entity
-@Table(name = "mesas", uniqueConstraints = @UniqueConstraint(name = "uk_mesa_local_numero", columnNames = {"local_id", "numero"}), indexes = @Index(name = "idx_mesas_local_estado_numero", columnList = "local_id, estado, numero"))
+@Table(name = "mesas", uniqueConstraints = @UniqueConstraint(name = "uk_mesa_local_numero", columnNames = {"local_id", "numero"}))
 @BatchSize(size = 50)
 public class Mesa {
     @Id

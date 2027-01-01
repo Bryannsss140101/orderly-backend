@@ -9,11 +9,13 @@ import java.time.LocalDateTime;
 public record JornadaCajaResponse(Long id, LocalDate fecha, BigDecimal montoApertura,
         LocalDateTime fechaHoraApertura, LocalDateTime fechaHoraCierre, EstadoJornada estado,
         BigDecimal totalPagos, BigDecimal totalGastos, BigDecimal saldoNeto,
-        BigDecimal montoContado, BigDecimal descuadre) {
-    public static JornadaCajaResponse from(JornadaCaja jornada, BigDecimal totalPagos, BigDecimal totalGastos) {
-        BigDecimal saldoNeto = jornada.getMontoApertura().add(totalPagos).subtract(totalGastos);
+        BigDecimal montoContado, BigDecimal descuadre,
+        BigDecimal pagosEfectivo, BigDecimal gastosEfectivo) {
+    public static JornadaCajaResponse from(JornadaCaja jornada, TotalesTurno pagos, TotalesTurno gastos) {
+        BigDecimal saldoNeto = jornada.getMontoApertura().add(pagos.total()).subtract(gastos.total());
         return new JornadaCajaResponse(jornada.getId(), jornada.getFecha(), jornada.getMontoApertura(),
                 jornada.getFechaHoraApertura(), jornada.getFechaHoraCierre(), jornada.getEstado(),
-                totalPagos, totalGastos, saldoNeto, jornada.getMontoContado(), jornada.getDescuadre());
+                pagos.total(), gastos.total(), saldoNeto, jornada.getMontoContado(), jornada.getDescuadre(),
+                pagos.efectivo(), gastos.efectivo());
     }
 }

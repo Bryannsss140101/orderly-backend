@@ -7,11 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "jornadas_caja", indexes = {
-        @Index(name = "idx_jornadas_estado", columnList = "estado"),
-        @Index(name = "idx_jornadas_apertura", columnList = "fecha_hora_apertura"),
-        @Index(name = "idx_jornadas_local_estado", columnList = "local_id, estado")
-})
+@Table(name = "jornadas_caja")
 public class JornadaCaja {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

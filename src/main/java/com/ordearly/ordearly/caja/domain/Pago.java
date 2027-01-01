@@ -6,11 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "pagos", indexes = {
-        @Index(name = "idx_pagos_jornada_fecha", columnList = "jornada_caja_id, fecha_hora"),
-        @Index(name = "idx_pagos_metodo_fecha", columnList = "metodo_pago, fecha_hora"),
-        @Index(name = "idx_pagos_pedido", columnList = "pedido_id")
-})
+@Table(name = "pagos")
 public class Pago {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

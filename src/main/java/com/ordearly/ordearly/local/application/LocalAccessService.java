@@ -26,7 +26,7 @@ public class LocalAccessService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Seleccione un local");
         }
         Usuario usuario = usuarioService.buscarPorUsername(username);
-        Local local = localRepository.findById(localId)
+        Local local = localRepository.findConEmpresaById(localId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Local no encontrado"));
         if (!local.isActivo() || !local.getEmpresa().isActiva()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El local no esta activo");
@@ -39,14 +39,5 @@ public class LocalAccessService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tiene acceso a este local");
         }
         return local;
-    }
-
-    @Transactional(readOnly = true)
-    public Local exigirLocalAsignado(String username) {
-        Usuario usuario = usuarioService.buscarPorUsername(username);
-        if (usuario.getLocal() == null || !usuario.getLocal().isActivo()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El usuario no tiene un local activo asignado");
-        }
-        return usuario.getLocal();
     }
 }

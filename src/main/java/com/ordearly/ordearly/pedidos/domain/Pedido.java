@@ -12,13 +12,7 @@ import java.util.List;
 import org.hibernate.annotations.BatchSize;
 
 @Entity
-@Table(name = "pedidos", indexes = {
-        @Index(name = "idx_pedidos_estado", columnList = "estado"),
-        @Index(name = "idx_pedidos_mesa", columnList = "mesa_id"),
-        @Index(name = "idx_pedidos_creado", columnList = "creado_en"),
-        @Index(name = "idx_pedidos_estado_creado", columnList = "estado, creado_en"),
-        @Index(name = "idx_pedidos_local_estado_creado", columnList = "local_id, estado, creado_en")
-})
+@Table(name = "pedidos")
 public class Pedido {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -80,10 +74,6 @@ public class Pedido {
     private List<DetallePedido> detalles = new ArrayList<>();
 
     protected Pedido() {
-    }
-
-    public Pedido(TipoPedido tipo, Mesa mesa, String mozoUsername, String clienteNombre, String observaciones) {
-        this(null, tipo, mesa, mozoUsername, clienteNombre, observaciones);
     }
 
     public Pedido(Local local, TipoPedido tipo, Mesa mesa, String mozoUsername, String clienteNombre, String observaciones) {

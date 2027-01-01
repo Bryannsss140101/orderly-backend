@@ -16,6 +16,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class ProductoService {
@@ -40,11 +43,11 @@ public class ProductoService {
 
     @Transactional(readOnly = true)
     public List<ProductoResponse> listarTodos(Local local) {
-        List<Producto> productos = productoRepository.findByEmpresaIdOrderByCategoriaAscNombreAsc(
-                local.getEmpresa().getId());
-        return productos.stream()
-                .map(producto -> ProductoResponse.from(producto,
-                        inventarioRepository.findByLocalIdAndProductoId(local.getId(), producto.getId()).orElse(null)))
+        // getId() de un producto sin cargar no consulta la base: son dos consultas en total.
+        Map<Long, InventarioLocal> inventarios = inventarioRepository.findByLocalId(local.getId()).stream()
+                .collect(Collectors.toMap(inventario -> inventario.getProducto().getId(), Function.identity()));
+        return productoRepository.findByEmpresaIdOrderByCategoriaAscNombreAsc(local.getEmpresa().getId()).stream()
+                .map(producto -> ProductoResponse.from(producto, inventarios.get(producto.getId())))
                 .toList();
     }
 

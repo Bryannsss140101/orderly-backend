@@ -46,8 +46,7 @@ public class CajaService {
         LocalDateTime ahora = LocalDateTime.now();
         JornadaCaja jornada = new JornadaCaja(local, LocalDate.now(), request.montoApertura(), ahora);
         try {
-            return JornadaCajaResponse.from(jornadaCajaRepository.saveAndFlush(jornada), BigDecimal.ZERO,
-                    BigDecimal.ZERO);
+            return JornadaCajaResponse.from(jornadaCajaRepository.saveAndFlush(jornada), TotalesTurno.CERO, TotalesTurno.CERO);
         } catch (DataIntegrityViolationException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una jornada de caja abierta", exception);
         }
@@ -67,14 +66,11 @@ public class CajaService {
                 Sort.by(Sort.Direction.DESC, "fechaHoraApertura"));
         Page<JornadaCaja> jornadas = jornadaCajaRepository.findAllByLocalIdOrderByFechaHoraAperturaDesc(local.getId(), limitado);
         List<Long> ids = jornadas.getContent().stream().map(JornadaCaja::getId).toList();
-        if (ids.isEmpty()) {
-            return jornadas.map(jornada -> JornadaCajaResponse.from(jornada, BigDecimal.ZERO, BigDecimal.ZERO));
-        }
-        Map<Long, BigDecimal> pagosPorJornada = agruparTotales(pagoRepository.totalesPorJornadas(ids));
-        Map<Long, BigDecimal> gastosPorJornada = agruparTotales(gastoCajaRepository.totalesPorJornadas(ids));
+        Map<Long, TotalesTurno> pagosPorJornada = agruparTotales(pagoRepository.totalesPorJornadas(ids));
+        Map<Long, TotalesTurno> gastosPorJornada = agruparTotales(gastoCajaRepository.totalesPorJornadas(ids));
         return jornadas.map(jornada -> JornadaCajaResponse.from(jornada,
-                pagosPorJornada.getOrDefault(jornada.getId(), BigDecimal.ZERO),
-                gastosPorJornada.getOrDefault(jornada.getId(), BigDecimal.ZERO)));
+                pagosPorJornada.getOrDefault(jornada.getId(), TotalesTurno.CERO),
+                gastosPorJornada.getOrDefault(jornada.getId(), TotalesTurno.CERO)));
     }
 
     @Transactional(readOnly = true)
@@ -148,8 +144,8 @@ public class CajaService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, (sinCobrar == 1 ? "Queda 1 pedido"
                     : "Quedan " + sinCobrar + " pedidos") + " sin cobrar. Cóbralos o cancélalos antes de cerrar la caja");
         }
-        BigDecimal ventasEfectivo = pagoRepository.totalPorJornadaYMetodo(jornada.getId(), MetodoPagoCaja.EFECTIVO);
-        BigDecimal egresosEfectivo = gastoCajaRepository.totalPorJornadaYMetodo(jornada.getId(), MetodoGastoCaja.EFECTIVO);
+        BigDecimal ventasEfectivo = totalesPagos(jornada).efectivo();
+        BigDecimal egresosEfectivo = totalesGastos(jornada).efectivo();
         BigDecimal efectivoEsperado = jornada.getMontoApertura().add(ventasEfectivo).subtract(egresosEfectivo);
         jornada.setMontoContado(request.montoContado());
         jornada.setDescuadre(request.montoContado().subtract(efectivoEsperado));
@@ -170,9 +166,17 @@ public class CajaService {
     }
 
     private JornadaCajaResponse respuesta(JornadaCaja jornada) {
-        return JornadaCajaResponse.from(jornada,
-                pagoRepository.totalPorJornada(jornada.getId()),
-                gastoCajaRepository.totalPorJornada(jornada.getId()));
+        return JornadaCajaResponse.from(jornada, totalesPagos(jornada), totalesGastos(jornada));
+    }
+
+    private TotalesTurno totalesPagos(JornadaCaja jornada) {
+        return agruparTotales(pagoRepository.totalesPorJornadas(List.of(jornada.getId())))
+                .getOrDefault(jornada.getId(), TotalesTurno.CERO);
+    }
+
+    private TotalesTurno totalesGastos(JornadaCaja jornada) {
+        return agruparTotales(gastoCajaRepository.totalesPorJornadas(List.of(jornada.getId())))
+                .getOrDefault(jornada.getId(), TotalesTurno.CERO);
     }
 
     private Pageable limitar(Pageable pageable) {
@@ -180,10 +184,10 @@ public class CajaService {
                 Sort.by(Sort.Direction.DESC, "fechaHora"));
     }
 
-    private Map<Long, BigDecimal> agruparTotales(List<Object[]> totales) {
-        Map<Long, BigDecimal> resultado = new HashMap<>();
+    private Map<Long, TotalesTurno> agruparTotales(List<Object[]> totales) {
+        Map<Long, TotalesTurno> resultado = new HashMap<>();
         for (Object[] fila : totales) {
-            resultado.put(((Number) fila[0]).longValue(), (BigDecimal) fila[1]);
+            resultado.put(((Number) fila[0]).longValue(), new TotalesTurno((BigDecimal) fila[1], (BigDecimal) fila[2]));
         }
         return resultado;
     }
