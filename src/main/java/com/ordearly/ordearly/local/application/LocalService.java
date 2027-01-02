@@ -2,7 +2,6 @@ package com.ordearly.ordearly.local.application;
 
 import com.ordearly.ordearly.catalogo.domain.InventarioLocal;
 import com.ordearly.ordearly.catalogo.domain.InventarioLocalRepository;
-import com.ordearly.ordearly.catalogo.domain.Producto;
 import com.ordearly.ordearly.catalogo.domain.ProductoRepository;
 import com.ordearly.ordearly.local.domain.Local;
 import com.ordearly.ordearly.local.domain.LocalRepository;
